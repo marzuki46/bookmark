@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Collection;
+use App\Models\Item;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -49,5 +51,25 @@ final class PageRenderTest extends TestCase
         foreach ($pages as $page) {
             $this->actingAs($user)->get(route($page))->assertOk();
         }
+    }
+
+    public function test_collection_items_load_from_legacy_pivot_without_timestamps(): void
+    {
+        $user = User::factory()->create();
+        $collection = Collection::query()->create([
+            'user_id' => $user->id,
+            'name' => 'Favorit',
+            'slug' => 'favorit-'.uniqid(),
+        ]);
+        $item = Item::query()->create([
+            'user_id' => $user->id,
+            'type' => 'bookmark',
+            'title' => 'Contoh',
+            'url' => 'https://example.com',
+        ]);
+
+        $collection->items()->attach($item->id);
+
+        $this->assertCount(1, $collection->fresh()->items);
     }
 }

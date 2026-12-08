@@ -65,6 +65,7 @@ class Item extends Model
 
     public function collections(): BelongsToMany
     {
-        return $this->belongsToMany(Collection::class)->withTimestamps();
+        // The legacy collection_item pivot intentionally has no timestamp columns.
+        return $this->belongsToMany(Collection::class);
     }
 }
