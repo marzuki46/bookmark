@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Models\WebsiteTracker;
 use App\Models\WebsiteTrackingEntry;
+use App\Jobs\OptimizeWebsiteTrackingImage;
 use App\Services\ImageOptimizationService;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -143,7 +144,7 @@ final class WebsiteTrackerManager extends Component
         $this->showEntryForm = true;
     }
 
-    public function saveEntry(ImageOptimizationService $images): void
+    public function saveEntry(): void
     {
         $this->ownedTracker($this->selectedTrackerId ?? 0);
         $data = $this->validate([
@@ -152,13 +153,14 @@ final class WebsiteTrackerManager extends Component
             'entryEffectStatus' => ['required', 'in:improved,no_change,declined,monitoring'],
             'entryDescription' => ['nullable', 'string', 'max:10000'],
             'entryEffectSummary' => ['nullable', 'string', 'max:2000'],
-            'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:51200'],
         ]);
 
         try {
             $entry = $this->editingEntryId ? $this->ownedEntry($this->editingEntryId) : null;
+            $oldImagePath = $entry?->image_path;
             $imagePath = $this->entryImage
-                ? $images->storeAsWebp($this->entryImage, 'website-tracking/'.auth()->id())
+                ? $this->entryImage->store('website-tracking/'.auth()->id(), 'local')
                 : ($entry?->image_path);
             $values = [
                 'website_tracker_id' => $this->selectedTrackerId,
@@ -168,15 +170,15 @@ final class WebsiteTrackerManager extends Component
                 'description' => trim($data['entryDescription']) ?: null,
                 'effect_summary' => trim($data['entryEffectSummary']) ?: null,
                 'image_path' => $imagePath,
+                'image_processing_status' => $this->entryImage ? 'processing' : ($entry?->image_processing_status ?? 'ready'),
             ];
             if ($entry) {
-                $oldImagePath = $entry->image_path;
                 $entry->update($values);
-                if ($this->entryImage && $oldImagePath && $oldImagePath !== $imagePath) {
-                    Storage::disk('local')->delete($oldImagePath);
-                }
             } else {
-                WebsiteTrackingEntry::query()->create($values);
+                $entry = WebsiteTrackingEntry::query()->create($values);
+            }
+            if ($this->entryImage) {
+                OptimizeWebsiteTrackingImage::dispatch($entry->id, $imagePath, $oldImagePath);
             }
         } catch (\RuntimeException $exception) {
             $this->addError('entryImage', $exception->getMessage());

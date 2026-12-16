@@ -17,7 +17,16 @@ final class ImageOptimizationService
             throw new RuntimeException('Server belum mendukung konversi WebP.');
         }
 
-        $dimensions = @getimagesize($file->getRealPath());
+        return $this->storePathAsWebp($file->getRealPath(), $directory, $quality);
+    }
+
+    public function storePathAsWebp(string $path, string $directory, int $quality = 90): string
+    {
+        if (! function_exists('imagewebp')) {
+            throw new RuntimeException('Server belum mendukung konversi WebP.');
+        }
+
+        $dimensions = @getimagesize($path);
         if (! $dimensions) {
             throw new RuntimeException('Format gambar tidak dapat dibaca. Gunakan JPG, PNG, atau WebP.');
         }
@@ -31,12 +40,12 @@ final class ImageOptimizationService
             throw new RuntimeException('Resolusi gambar terlalu tinggi untuk diproses server. Turunkan ukuran gambar, misalnya menjadi 1920×1080, lalu coba lagi. Ukuran file kecil belum tentu membutuhkan memori kecil.');
         }
 
-        $source = $this->createSource($file->getRealPath());
+        $source = $this->createSource($path);
         if (! $source) {
             throw new RuntimeException('Gambar tidak dapat diproses.');
         }
 
-        $source = $this->applyOrientation($source, $file->getRealPath());
+        $source = $this->applyOrientation($source, $path);
         $sourceWidth = imagesx($source);
         $sourceHeight = imagesy($source);
         $maxWidth = 2400;
