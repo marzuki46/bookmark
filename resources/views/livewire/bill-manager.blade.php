@@ -101,13 +101,21 @@
                     @error('formAmount') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
                 </div>
                 <div>
-                    <label class="wp-form-label">Bulan Tagihan</label>
-                    <select wire:model="formDueMonth" class="wp-form-input" required>
-                        @foreach(range(1, 12) as $month)
-                            <option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>
-                        @endforeach
-                    </select>
+                    <label class="wp-form-label">Tanggal Jatuh Tempo</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select wire:model="formDueDay" class="wp-form-input" required>
+                            @foreach(range(1, 31) as $day)
+                                <option value="{{ $day }}">{{ $day }}</option>
+                            @endforeach
+                        </select>
+                        <select wire:model="formDueMonth" class="wp-form-input" required>
+                            @foreach(range(1, 12) as $month)
+                                <option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <p class="text-xs text-[var(--text-tertiary)] mt-1">Berulang otomatis setiap tahun.</p>
+                    @error('formDueDay') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
                     @error('formDueMonth') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
                 </div>
             </div>
@@ -166,10 +174,10 @@
                                     @if($isOverdue)
                                         <span class="inline-flex items-center gap-1.5">
                                             <span class="w-2 h-2 rounded-full bg-[var(--red-500)] animate-pulse"></span>
-                                            {{ $currentDueDate->translatedFormat('F') }}
+                                            {{ $currentDueDate->translatedFormat('d F') }}
                                         </span>
                                     @else
-                                        {{ $currentDueDate->translatedFormat('F') }}
+                                        {{ $currentDueDate->translatedFormat('d F') }}
                                     @endif
                                 </td>
                                 <td class="px-5 py-3.5">

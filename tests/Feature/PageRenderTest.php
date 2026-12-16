@@ -35,6 +35,7 @@ final class PageRenderTest extends TestCase
             'bookmarks',
             'notes',
             'collections',
+            'website-tracking',
             'tags',
             'prompts',
             'snippets',

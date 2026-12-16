@@ -67,6 +67,7 @@
                                     'items' => [
                                         ['route' => 'collections', 'label' => 'Collections', 'icon' => 'folder', 'active' => request()->routeIs('collections')],
                                         ['route' => 'tags', 'label' => 'Tags', 'icon' => 'tag', 'active' => request()->routeIs('tags')],
+                                        ['route' => 'website-tracking', 'label' => 'Website Tracking', 'icon' => 'activity', 'active' => request()->routeIs('website-tracking')],
                                     ]
                                 ],
                                 'media' => [

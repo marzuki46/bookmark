@@ -19,6 +19,8 @@ final class BillManager extends Component
 
     public string $formDueMonth = '';
 
+    public string $formDueDay = '';
+
     public string $formCategory = 'Lainnya';
 
     public string $formStatus = 'unpaid';
@@ -28,6 +30,7 @@ final class BillManager extends Component
     public function mount(): void
     {
         $this->formDueMonth = (string) now()->month;
+        $this->formDueDay = (string) now()->day;
     }
 
     public function getBillsProperty()
@@ -52,6 +55,7 @@ final class BillManager extends Component
         $this->formDescription = $bill->description;
         $this->formAmount = (float) $bill->amount;
         $this->formDueMonth = (string) ($bill->due_month ?: $bill->due_date->month);
+        $this->formDueDay = (string) $bill->due_date->day;
         $this->formCategory = $bill->category;
         $this->formStatus = $bill->status;
         $this->showForm = true;
@@ -69,15 +73,25 @@ final class BillManager extends Component
             'formDescription' => 'required|string|max:255',
             'formAmount' => 'required|numeric|min:0',
             'formDueMonth' => 'required|integer|min:1|max:12',
+            'formDueDay' => 'required|integer|min:1|max:31',
             'formCategory' => 'required|in:Server,Domain,Tools,Internet,Lainnya',
             'formStatus' => 'required|in:unpaid,paid',
         ]);
 
+        $month = (int) $this->formDueMonth;
+        $day = (int) $this->formDueDay;
+        $monthStart = now()->startOfYear()->addMonths($month - 1)->startOfMonth();
+        if ($day > $monthStart->daysInMonth) {
+            $this->addError('formDueDay', 'Tanggal tersebut tidak tersedia pada bulan yang dipilih.');
+
+            return;
+        }
+
         $data = [
             'description' => $this->formDescription,
             'amount' => $this->formAmount,
-            'due_date' => now()->startOfYear()->addMonths((int) $this->formDueMonth - 1)->startOfMonth()->toDateString(),
-            'due_month' => (int) $this->formDueMonth,
+            'due_date' => $monthStart->addDays($day - 1)->toDateString(),
+            'due_month' => $month,
             'category' => $this->formCategory,
             'status' => $this->formStatus,
         ];
@@ -112,6 +126,7 @@ final class BillManager extends Component
         $this->formDescription = '';
         $this->formAmount = 0;
         $this->formDueMonth = (string) now()->month;
+        $this->formDueDay = (string) now()->day;
         $this->formCategory = 'Lainnya';
         $this->formStatus = 'unpaid';
     }

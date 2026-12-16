@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire;
+
+use App\Models\WebsiteTracker;
+use App\Models\WebsiteTrackingEntry;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+
+final class WebsiteTrackerManager extends Component
+{
+    use WithFileUploads;
+
+    public ?int $selectedTrackerId = null;
+    public bool $showWebsiteForm = false;
+    public bool $showEntryForm = false;
+    public ?int $editingWebsiteId = null;
+    public string $websiteName = '';
+    public string $websiteUrl = '';
+    public string $websiteDescription = '';
+    public string $entryDate = '';
+    public string $entryTitle = '';
+    public string $entryDescription = '';
+    public $entryImage = null;
+
+    public function mount(): void
+    {
+        $this->entryDate = now()->toDateString();
+        $this->selectedTrackerId = WebsiteTracker::query()->where('user_id', auth()->id())->latest('id')->value('id');
+    }
+
+    public function selectTracker(int $id): void
+    {
+        $this->ownedTracker($id);
+        $this->selectedTrackerId = $id;
+        $this->showEntryForm = false;
+    }
+
+    public function openWebsiteCreate(): void
+    {
+        $this->resetWebsiteForm();
+        $this->showWebsiteForm = true;
+    }
+
+    public function openWebsiteEdit(int $id): void
+    {
+        $website = $this->ownedTracker($id);
+        $this->editingWebsiteId = $website->id;
+        $this->websiteName = $website->name;
+        $this->websiteUrl = $website->url;
+        $this->websiteDescription = $website->description ?? '';
+        $this->showWebsiteForm = true;
+    }
+
+    public function saveWebsite(): void
+    {
+        $data = $this->validate([
+            'websiteName' => ['required', 'string', 'max:180'],
+            'websiteUrl' => ['required', 'url', 'max:500'],
+            'websiteDescription' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $values = [
+            'name' => trim($data['websiteName']),
+            'url' => trim($data['websiteUrl']),
+            'description' => trim($data['websiteDescription']) ?: null,
+        ];
+
+        if ($this->editingWebsiteId) {
+            $this->ownedTracker($this->editingWebsiteId)->update($values);
+            $this->selectedTrackerId = $this->editingWebsiteId;
+        } else {
+            $website = WebsiteTracker::query()->create($values + ['user_id' => auth()->id()]);
+            $this->selectedTrackerId = $website->id;
+        }
+
+        $this->showWebsiteForm = false;
+        $this->resetWebsiteForm();
+    }
+
+    public function deleteWebsite(int $id): void
+    {
+        $website = $this->ownedTracker($id);
+        $website->load('entries');
+        foreach ($website->entries as $entry) {
+            if ($entry->image_path) {
+                Storage::disk('public')->delete($entry->image_path);
+            }
+        }
+        $website->delete();
+        $this->selectedTrackerId = WebsiteTracker::query()->where('user_id', auth()->id())->latest('id')->value('id');
+        $this->showEntryForm = false;
+    }
+
+    public function openEntryCreate(): void
+    {
+        if (! $this->selectedTrackerId) {
+            return;
+        }
+        $this->ownedTracker($this->selectedTrackerId);
+        $this->entryDate = now()->toDateString();
+        $this->entryTitle = '';
+        $this->entryDescription = '';
+        $this->entryImage = null;
+        $this->resetValidation();
+        $this->showEntryForm = true;
+    }
+
+    public function saveEntry(): void
+    {
+        $this->ownedTracker($this->selectedTrackerId ?? 0);
+        $data = $this->validate([
+            'entryDate' => ['required', 'date'],
+            'entryTitle' => ['required', 'string', 'max:180'],
+            'entryDescription' => ['nullable', 'string', 'max:10000'],
+            'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $imagePath = $this->entryImage?->store('website-tracking/'.auth()->id(), 'public');
+        WebsiteTrackingEntry::query()->create([
+            'website_tracker_id' => $this->selectedTrackerId,
+            'tracked_at' => $data['entryDate'],
+            'title' => trim($data['entryTitle']),
+            'description' => trim($data['entryDescription']) ?: null,
+            'image_path' => $imagePath,
+        ]);
+
+        $this->showEntryForm = false;
+        $this->entryImage = null;
+    }
+
+    public function deleteEntry(int $id): void
+    {
+        $entry = WebsiteTrackingEntry::query()
+            ->whereHas('tracker', fn ($query) => $query->where('user_id', auth()->id()))
+            ->findOrFail($id);
+        if ($entry->image_path) {
+            Storage::disk('public')->delete($entry->image_path);
+        }
+        $entry->delete();
+    }
+
+    public function render()
+    {
+        $websites = WebsiteTracker::query()
+            ->where('user_id', auth()->id())
+            ->withCount('entries')
+            ->latest('updated_at')
+            ->get();
+        $selectedWebsite = $this->selectedTrackerId
+            ? WebsiteTracker::query()->where('user_id', auth()->id())->with('entries')->find($this->selectedTrackerId)
+            : null;
+
+        return view('livewire.website-tracker-manager', compact('websites', 'selectedWebsite'));
+    }
+
+    private function ownedTracker(int $id): WebsiteTracker
+    {
+        return WebsiteTracker::query()->where('user_id', auth()->id())->findOrFail($id);
+    }
+
+    private function resetWebsiteForm(): void
+    {
+        $this->editingWebsiteId = null;
+        $this->websiteName = '';
+        $this->websiteUrl = '';
+        $this->websiteDescription = '';
+        $this->resetValidation();
+    }
+}

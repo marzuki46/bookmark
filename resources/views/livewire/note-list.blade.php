@@ -84,7 +84,7 @@
     @if($showModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div class="fixed inset-0 bg-black/50" wire:click="closeModal"></div>
-            <div class="relative bg-[var(--color-surface)] rounded-xl shadow-xl w-full max-w-2xl border border-[var(--color-border)]">
+            <div class="relative bg-[var(--color-surface)] rounded-xl shadow-xl w-full max-w-6xl border border-[var(--color-border)] max-h-[92vh] overflow-y-auto">
                 <div class="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)]">
                     <h3 class="text-lg font-semibold text-[var(--text-primary)]">{{ $editMode ? 'Edit Note' : 'Add Note' }}</h3>
                     <button wire:click="closeModal" class="p-1 rounded hover:bg-[var(--color-bg)] transition text-[var(--text-quaternary)]">
@@ -99,7 +99,7 @@
                     </div>
                     <div>
                         <label class="wp-form-label">Content *</label>
-                        <textarea wire:model="formContent" class="wp-form-input" rows="10" placeholder="Write your note here... Supports markdown." style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace;"></textarea>
+                        <textarea wire:model="formContent" class="wp-form-input min-h-[420px] text-base leading-relaxed" rows="20" placeholder="Write your note here... Supports markdown." style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace;"></textarea>
                         @error('formContent') <span class="text-xs text-[var(--red-500)] mt-1">{{ $message }}</span> @enderror
                     </div>
                     <div class="flex items-center gap-2">
