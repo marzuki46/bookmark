@@ -18,6 +18,7 @@ final class WebsiteTrackerManager extends Component
     public ?int $selectedTrackerId = null;
     public bool $showWebsiteForm = false;
     public bool $showEntryForm = false;
+    public ?int $editingEntryId = null;
     public ?int $editingWebsiteId = null;
     public string $websiteName = '';
     public string $websiteUrl = '';
@@ -28,6 +29,7 @@ final class WebsiteTrackerManager extends Component
     public string $entryDescription = '';
     public string $entryEffectSummary = '';
     public $entryImage = null;
+    public ?string $existingEntryImagePath = null;
 
     public function mount(): void
     {
@@ -105,11 +107,29 @@ final class WebsiteTrackerManager extends Component
         }
         $this->ownedTracker($this->selectedTrackerId);
         $this->entryDate = now()->toDateString();
+        $this->editingEntryId = null;
         $this->entryTitle = '';
         $this->entryEffectStatus = 'monitoring';
         $this->entryDescription = '';
         $this->entryEffectSummary = '';
         $this->entryImage = null;
+        $this->existingEntryImagePath = null;
+        $this->resetValidation();
+        $this->showEntryForm = true;
+    }
+
+    public function openEntryEdit(int $id): void
+    {
+        $entry = $this->ownedEntry($id);
+        $this->editingEntryId = $entry->id;
+        $this->selectedTrackerId = $entry->website_tracker_id;
+        $this->entryDate = $entry->tracked_at->toDateString();
+        $this->entryTitle = $entry->title;
+        $this->entryEffectStatus = $entry->effect_status;
+        $this->entryDescription = $entry->description ?? '';
+        $this->entryEffectSummary = $entry->effect_summary ?? '';
+        $this->entryImage = null;
+        $this->existingEntryImagePath = $entry->image_path;
         $this->resetValidation();
         $this->showEntryForm = true;
     }
@@ -126,21 +146,39 @@ final class WebsiteTrackerManager extends Component
             'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
-        $imagePath = $this->entryImage
-            ? $images->storeAsWebp($this->entryImage, 'website-tracking/'.auth()->id())
-            : null;
-        WebsiteTrackingEntry::query()->create([
-            'website_tracker_id' => $this->selectedTrackerId,
-            'tracked_at' => $data['entryDate'],
-            'title' => trim($data['entryTitle']),
-            'effect_status' => $data['entryEffectStatus'],
-            'description' => trim($data['entryDescription']) ?: null,
-            'effect_summary' => trim($data['entryEffectSummary']) ?: null,
-            'image_path' => $imagePath,
-        ]);
+        try {
+            $entry = $this->editingEntryId ? $this->ownedEntry($this->editingEntryId) : null;
+            $imagePath = $this->entryImage
+                ? $images->storeAsWebp($this->entryImage, 'website-tracking/'.auth()->id())
+                : ($entry?->image_path);
+            $values = [
+                'website_tracker_id' => $this->selectedTrackerId,
+                'tracked_at' => $data['entryDate'],
+                'title' => trim($data['entryTitle']),
+                'effect_status' => $data['entryEffectStatus'],
+                'description' => trim($data['entryDescription']) ?: null,
+                'effect_summary' => trim($data['entryEffectSummary']) ?: null,
+                'image_path' => $imagePath,
+            ];
+            if ($entry) {
+                $oldImagePath = $entry->image_path;
+                $entry->update($values);
+                if ($this->entryImage && $oldImagePath && $oldImagePath !== $imagePath) {
+                    Storage::disk('public')->delete($oldImagePath);
+                }
+            } else {
+                WebsiteTrackingEntry::query()->create($values);
+            }
+        } catch (\RuntimeException $exception) {
+            $this->addError('entryImage', $exception->getMessage());
+
+            return;
+        }
 
         $this->showEntryForm = false;
+        $this->editingEntryId = null;
         $this->entryImage = null;
+        $this->existingEntryImagePath = null;
     }
 
     public function deleteEntry(int $id): void
@@ -152,6 +190,13 @@ final class WebsiteTrackerManager extends Component
             Storage::disk('public')->delete($entry->image_path);
         }
         $entry->delete();
+    }
+
+    private function ownedEntry(int $id): WebsiteTrackingEntry
+    {
+        return WebsiteTrackingEntry::query()
+            ->whereHas('tracker', fn ($query) => $query->where('user_id', auth()->id()))
+            ->findOrFail($id);
     }
 
     public function render()

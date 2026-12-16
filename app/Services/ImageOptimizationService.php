@@ -17,6 +17,11 @@ final class ImageOptimizationService
             throw new RuntimeException('Server belum mendukung konversi WebP.');
         }
 
+        $dimensions = @getimagesize($file->getRealPath());
+        if (! $dimensions || ($dimensions[0] * $dimensions[1]) > 3_000_000) {
+            throw new RuntimeException('Gambar terlalu besar untuk diproses server. Kecilkan resolusi gambar menjadi maksimal sekitar 3 megapiksel lalu coba lagi.');
+        }
+
         $source = $this->createSource($file->getRealPath());
         if (! $source) {
             throw new RuntimeException('Gambar tidak dapat diproses.');
