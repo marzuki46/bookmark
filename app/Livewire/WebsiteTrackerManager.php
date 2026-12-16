@@ -24,13 +24,15 @@ final class WebsiteTrackerManager extends Component
     public string $websiteDescription = '';
     public string $entryDate = '';
     public string $entryTitle = '';
+    public string $entryEffectStatus = 'monitoring';
     public string $entryDescription = '';
+    public string $entryEffectSummary = '';
     public $entryImage = null;
 
     public function mount(): void
     {
         $this->entryDate = now()->toDateString();
-        $this->selectedTrackerId = WebsiteTracker::query()->where('user_id', auth()->id())->latest('id')->value('id');
+        $this->selectedTrackerId = null;
     }
 
     public function selectTracker(int $id): void
@@ -104,7 +106,9 @@ final class WebsiteTrackerManager extends Component
         $this->ownedTracker($this->selectedTrackerId);
         $this->entryDate = now()->toDateString();
         $this->entryTitle = '';
+        $this->entryEffectStatus = 'monitoring';
         $this->entryDescription = '';
+        $this->entryEffectSummary = '';
         $this->entryImage = null;
         $this->resetValidation();
         $this->showEntryForm = true;
@@ -116,7 +120,9 @@ final class WebsiteTrackerManager extends Component
         $data = $this->validate([
             'entryDate' => ['required', 'date'],
             'entryTitle' => ['required', 'string', 'max:180'],
+            'entryEffectStatus' => ['required', 'in:improved,no_change,declined,monitoring'],
             'entryDescription' => ['nullable', 'string', 'max:10000'],
+            'entryEffectSummary' => ['nullable', 'string', 'max:2000'],
             'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
@@ -127,7 +133,9 @@ final class WebsiteTrackerManager extends Component
             'website_tracker_id' => $this->selectedTrackerId,
             'tracked_at' => $data['entryDate'],
             'title' => trim($data['entryTitle']),
+            'effect_status' => $data['entryEffectStatus'],
             'description' => trim($data['entryDescription']) ?: null,
+            'effect_summary' => trim($data['entryEffectSummary']) ?: null,
             'image_path' => $imagePath,
         ]);
 
@@ -151,6 +159,7 @@ final class WebsiteTrackerManager extends Component
         $websites = WebsiteTracker::query()
             ->where('user_id', auth()->id())
             ->withCount('entries')
+            ->with('latestEntry')
             ->latest('updated_at')
             ->get();
         $selectedWebsite = $this->selectedTrackerId

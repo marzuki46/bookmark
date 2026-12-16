@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class WebsiteTracker extends Model
 {
@@ -20,5 +21,10 @@ final class WebsiteTracker extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(WebsiteTrackingEntry::class)->orderByDesc('tracked_at')->orderByDesc('id');
+    }
+
+    public function latestEntry(): HasOne
+    {
+        return $this->hasOne(WebsiteTrackingEntry::class)->latestOfMany('tracked_at');
     }
 }
