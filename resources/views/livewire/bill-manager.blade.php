@@ -101,9 +101,14 @@
                     @error('formAmount') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
                 </div>
                 <div>
-                    <label class="wp-form-label">Jatuh Tempo</label>
-                    <input type="date" wire:model="formDueDate" class="wp-form-input" required>
-                    @error('formDueDate') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
+                    <label class="wp-form-label">Bulan Tagihan</label>
+                    <select wire:model="formDueMonth" class="wp-form-input" required>
+                        @foreach(range(1, 12) as $month)
+                            <option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-[var(--text-tertiary)] mt-1">Berulang otomatis setiap tahun.</p>
+                    @error('formDueMonth') <span class="text-xs text-[var(--red-600)] mt-1">{{ $message }}</span> @enderror
                 </div>
             </div>
             <div class="flex items-center justify-between mt-4 pt-4 border-t border-[var(--color-border)]">
@@ -153,17 +158,18 @@
                     <tbody>
                         @foreach($bills as $bill)
                             @php
-                                $isOverdue = $bill->status === 'unpaid' && $bill->due_date->isPast();
+                                $currentDueDate = $bill->currentDueDate();
+                                $isOverdue = $bill->status === 'unpaid' && $currentDueDate->isPast();
                             @endphp
                             <tr class="border-b border-[var(--color-border)] last:border-0 hover:bg-[var(--color-bg)] transition {{ $isOverdue ? 'bg-[var(--red-50)]/30' : '' }}">
                                 <td class="px-5 py-3.5 {{ $isOverdue ? 'text-[var(--red-600)] font-semibold' : 'text-[var(--text-secondary)]' }}">
                                     @if($isOverdue)
                                         <span class="inline-flex items-center gap-1.5">
                                             <span class="w-2 h-2 rounded-full bg-[var(--red-500)] animate-pulse"></span>
-                                            {{ $bill->due_date->format('d M Y') }}
+                                            {{ $currentDueDate->translatedFormat('F') }}
                                         </span>
                                     @else
-                                        {{ $bill->due_date->format('d M Y') }}
+                                        {{ $currentDueDate->translatedFormat('F') }}
                                     @endif
                                 </td>
                                 <td class="px-5 py-3.5">

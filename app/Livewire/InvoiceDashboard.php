@@ -91,24 +91,18 @@ final class InvoiceDashboard extends Component
         $userId = auth()->id();
         $thisMonth = now()->startOfMonth();
         $nextMonth = now()->addMonth()->startOfMonth();
-        $yearStart = now()->startOfYear();
-        $yearEnd = $yearStart->copy()->addYear()->subDay();
 
         return [
-            'this_month' => (float) Bill::where('user_id', $userId)
+            'this_month' => (float) $this->billsForMonth($userId, $thisMonth->month)
                 ->where('status', 'unpaid')
-                ->whereBetween('due_date', [$thisMonth, $thisMonth->copy()->endOfMonth()])
                 ->sum('amount'),
-            'next_month' => (float) Bill::where('user_id', $userId)
+            'next_month' => (float) $this->billsForMonth($userId, $nextMonth->month)
                 ->where('status', 'unpaid')
-                ->whereBetween('due_date', [$nextMonth, $nextMonth->copy()->endOfMonth()])
                 ->sum('amount'),
             'paid_year' => (float) Bill::where('user_id', $userId)
                 ->where('status', 'paid')
-                ->whereBetween('due_date', [$yearStart, $yearEnd])
                 ->sum('amount'),
             'this_year' => (float) Bill::where('user_id', $userId)
-                ->whereBetween('due_date', [$yearStart, $yearEnd])
                 ->sum('amount'),
         ];
     }
@@ -118,30 +112,36 @@ final class InvoiceDashboard extends Component
         $userId = auth()->id();
         $thisMonth = now()->startOfMonth();
         $nextMonth = now()->addMonth()->startOfMonth();
-        $yearStart = now()->startOfYear();
-        $yearEnd = $yearStart->copy()->addYear()->subDay();
 
         return [
-            'this_month' => Bill::where('user_id', $userId)
+            'this_month' => $this->billsForMonth($userId, $thisMonth->month)
                 ->where('status', 'unpaid')
-                ->whereBetween('due_date', [$thisMonth, $thisMonth->copy()->endOfMonth()])
-                ->orderBy('due_date')
+                ->orderBy('due_month')
                 ->get(),
-            'next_month' => Bill::where('user_id', $userId)
+            'next_month' => $this->billsForMonth($userId, $nextMonth->month)
                 ->where('status', 'unpaid')
-                ->whereBetween('due_date', [$nextMonth, $nextMonth->copy()->endOfMonth()])
-                ->orderBy('due_date')
+                ->orderBy('due_month')
                 ->get(),
             'this_year' => Bill::where('user_id', $userId)
-                ->whereBetween('due_date', [$yearStart, $yearEnd])
-                ->orderBy('due_date')
+                ->orderBy('due_month')
                 ->get(),
             'paid_year' => Bill::where('user_id', $userId)
                 ->where('status', 'paid')
-                ->whereBetween('due_date', [$yearStart, $yearEnd])
-                ->orderBy('due_date')
+                ->orderBy('due_month')
                 ->get(),
         ];
+    }
+
+    private function billsForMonth(int $userId, int $month)
+    {
+        return Bill::query()
+            ->where('user_id', $userId)
+            ->where(function ($query) use ($month): void {
+                $query->where('due_month', $month)
+                    ->orWhere(function ($legacy) use ($month): void {
+                        $legacy->whereNull('due_month')->whereMonth('due_date', $month);
+                    });
+            });
     }
 
     public function openPayment(int $invoiceId): void

@@ -17,7 +17,7 @@ final class BillManager extends Component
 
     public float $formAmount = 0;
 
-    public string $formDueDate = '';
+    public string $formDueMonth = '';
 
     public string $formCategory = 'Lainnya';
 
@@ -27,12 +27,13 @@ final class BillManager extends Component
 
     public function mount(): void
     {
-        $this->formDueDate = now()->format('Y-m-d');
+        $this->formDueMonth = (string) now()->month;
     }
 
     public function getBillsProperty()
     {
         return Bill::where('user_id', auth()->id())
+            ->orderBy('due_month')
             ->orderBy('due_date')
             ->get();
     }
@@ -50,7 +51,7 @@ final class BillManager extends Component
         $this->editingId = $bill->id;
         $this->formDescription = $bill->description;
         $this->formAmount = (float) $bill->amount;
-        $this->formDueDate = $bill->due_date->format('Y-m-d');
+        $this->formDueMonth = (string) ($bill->due_month ?: $bill->due_date->month);
         $this->formCategory = $bill->category;
         $this->formStatus = $bill->status;
         $this->showForm = true;
@@ -67,7 +68,7 @@ final class BillManager extends Component
         $this->validate([
             'formDescription' => 'required|string|max:255',
             'formAmount' => 'required|numeric|min:0',
-            'formDueDate' => 'required|date',
+            'formDueMonth' => 'required|integer|min:1|max:12',
             'formCategory' => 'required|in:Server,Domain,Tools,Internet,Lainnya',
             'formStatus' => 'required|in:unpaid,paid',
         ]);
@@ -75,7 +76,8 @@ final class BillManager extends Component
         $data = [
             'description' => $this->formDescription,
             'amount' => $this->formAmount,
-            'due_date' => $this->formDueDate,
+            'due_date' => now()->startOfYear()->addMonths((int) $this->formDueMonth - 1)->startOfMonth()->toDateString(),
+            'due_month' => (int) $this->formDueMonth,
             'category' => $this->formCategory,
             'status' => $this->formStatus,
         ];
@@ -109,7 +111,7 @@ final class BillManager extends Component
         $this->editingId = null;
         $this->formDescription = '';
         $this->formAmount = 0;
-        $this->formDueDate = now()->format('Y-m-d');
+        $this->formDueMonth = (string) now()->month;
         $this->formCategory = 'Lainnya';
         $this->formStatus = 'unpaid';
     }
