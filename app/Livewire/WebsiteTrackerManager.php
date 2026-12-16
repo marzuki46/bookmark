@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Models\WebsiteTracker;
 use App\Models\WebsiteTrackingEntry;
+use App\Services\ImageOptimizationService;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -109,7 +110,7 @@ final class WebsiteTrackerManager extends Component
         $this->showEntryForm = true;
     }
 
-    public function saveEntry(): void
+    public function saveEntry(ImageOptimizationService $images): void
     {
         $this->ownedTracker($this->selectedTrackerId ?? 0);
         $data = $this->validate([
@@ -119,7 +120,9 @@ final class WebsiteTrackerManager extends Component
             'entryImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
-        $imagePath = $this->entryImage?->store('website-tracking/'.auth()->id(), 'public');
+        $imagePath = $this->entryImage
+            ? $images->storeAsWebp($this->entryImage, 'website-tracking/'.auth()->id())
+            : null;
         WebsiteTrackingEntry::query()->create([
             'website_tracker_id' => $this->selectedTrackerId,
             'tracked_at' => $data['entryDate'],
