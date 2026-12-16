@@ -20,6 +20,7 @@ use App\Http\Controllers\SetupController;
 use App\Models\Item;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/', fn () => view('welcome'));
 
@@ -31,6 +32,21 @@ Route::get('/payments/duitku/return', fn () => redirect('/keuangan/langganan'))
     ->name('payments.duitku.return');
 
 Route::middleware(['auth', 'family.scope'])->group(function (): void {
+    Route::get('/private/website-tracking/{entry}', function (int $entry) {
+        $record = \App\Models\WebsiteTrackingEntry::query()
+            ->whereHas('tracker', fn ($query) => $query->where('user_id', auth()->id()))
+            ->findOrFail($entry);
+
+        abort_unless($record->image_path, 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($record->image_path), 404);
+
+        return response()->file($disk->path($record->image_path), [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Robots-Tag' => 'noindex, nofollow, noarchive, nosnippet',
+        ]);
+    })->name('website-tracking.image');
+
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/files/download/{id}', function ($id) {
         $item = Item::where('user_id', auth()->id())->where('type', 'file')->findOrFail($id);

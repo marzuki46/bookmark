@@ -16,6 +16,7 @@ final class WebsiteTrackerManager extends Component
     use WithFileUploads;
 
     public ?int $selectedTrackerId = null;
+    public ?int $expandedEntryId = null;
     public bool $showWebsiteForm = false;
     public bool $showEntryForm = false;
     public ?int $editingEntryId = null;
@@ -41,7 +42,14 @@ final class WebsiteTrackerManager extends Component
     {
         $this->ownedTracker($id);
         $this->selectedTrackerId = $id;
+        $this->expandedEntryId = null;
         $this->showEntryForm = false;
+    }
+
+    public function toggleEntry(int $id): void
+    {
+        $this->ownedEntry($id);
+        $this->expandedEntryId = $this->expandedEntryId === $id ? null : $id;
     }
 
     public function openWebsiteCreate(): void
@@ -92,7 +100,7 @@ final class WebsiteTrackerManager extends Component
         $website->load('entries');
         foreach ($website->entries as $entry) {
             if ($entry->image_path) {
-                Storage::disk('public')->delete($entry->image_path);
+                Storage::disk('local')->delete($entry->image_path);
             }
         }
         $website->delete();
@@ -122,6 +130,7 @@ final class WebsiteTrackerManager extends Component
     {
         $entry = $this->ownedEntry($id);
         $this->editingEntryId = $entry->id;
+        $this->expandedEntryId = $entry->id;
         $this->selectedTrackerId = $entry->website_tracker_id;
         $this->entryDate = $entry->tracked_at->toDateString();
         $this->entryTitle = $entry->title;
@@ -164,13 +173,18 @@ final class WebsiteTrackerManager extends Component
                 $oldImagePath = $entry->image_path;
                 $entry->update($values);
                 if ($this->entryImage && $oldImagePath && $oldImagePath !== $imagePath) {
-                    Storage::disk('public')->delete($oldImagePath);
+                    Storage::disk('local')->delete($oldImagePath);
                 }
             } else {
                 WebsiteTrackingEntry::query()->create($values);
             }
         } catch (\RuntimeException $exception) {
             $this->addError('entryImage', $exception->getMessage());
+
+            return;
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->addError('entryImage', 'Gambar belum dapat diproses. Coba gunakan gambar JPG/PNG/WebP dengan resolusi lebih kecil.');
 
             return;
         }
@@ -187,7 +201,7 @@ final class WebsiteTrackerManager extends Component
             ->whereHas('tracker', fn ($query) => $query->where('user_id', auth()->id()))
             ->findOrFail($id);
         if ($entry->image_path) {
-            Storage::disk('public')->delete($entry->image_path);
+            Storage::disk('local')->delete($entry->image_path);
         }
         $entry->delete();
     }

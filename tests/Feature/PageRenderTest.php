@@ -54,6 +54,19 @@ final class PageRenderTest extends TestCase
         }
     }
 
+    public function test_authenticated_pages_are_not_indexable_or_cached(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('website-tracking'));
+
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet')
+            ->assertHeader('Cache-Control');
+        self::assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $response->assertSee('noindex, nofollow, noarchive, nosnippet', false);
+    }
+
     public function test_collection_items_load_from_legacy_pivot_without_timestamps(): void
     {
         $user = User::factory()->create();

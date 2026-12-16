@@ -10,6 +10,9 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Illuminate\Auth\AuthenticationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -43,4 +46,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if ($exception instanceof HttpExceptionInterface
+                || $exception instanceof ValidationException
+                || $exception instanceof AuthenticationException) {
+                return null;
+            }
+
+            report($exception);
+
+            if ($request->expectsJson() || $request->is('livewire/*')) {
+                return response()->json([
+                    'message' => 'Terjadi kesalahan pada server. Silakan coba lagi.',
+                ], 500);
+            }
+
+            return response()->view('errors.generic', status: 500);
+        });
     })->create();

@@ -13,7 +13,7 @@ final class ImageOptimizationTest extends TestCase
 {
     public function test_uploaded_image_is_stored_as_webp(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $path = app(ImageOptimizationService::class)->storeAsWebp(
             UploadedFile::fake()->image('gsc-capture.png', 1200, 800),
@@ -21,6 +21,6 @@ final class ImageOptimizationTest extends TestCase
         );
 
         self::assertStringEndsWith('.webp', $path);
-        Storage::disk('public')->assertExists($path);
+        Storage::disk('local')->assertExists($path);
     }
 }

@@ -18,8 +18,17 @@ final class ImageOptimizationService
         }
 
         $dimensions = @getimagesize($file->getRealPath());
-        if (! $dimensions || ($dimensions[0] * $dimensions[1]) > 3_000_000) {
-            throw new RuntimeException('Gambar terlalu besar untuk diproses server. Kecilkan resolusi gambar menjadi maksimal sekitar 3 megapiksel lalu coba lagi.');
+        if (! $dimensions) {
+            throw new RuntimeException('Format gambar tidak dapat dibaca. Gunakan JPG, PNG, atau WebP.');
+        }
+
+        // GD expands compressed files into raw pixels. File 495 KB can therefore
+        // require much more than 495 KB of PHP memory while being decoded.
+        $pixelCount = (int) $dimensions[0] * (int) $dimensions[1];
+        $estimatedBytes = $pixelCount * 16;
+        $availableBytes = $this->memoryLimitBytes() - memory_get_usage(true);
+        if ($estimatedBytes > max(16 * 1024 * 1024, (int) ($availableBytes * 0.65))) {
+            throw new RuntimeException('Resolusi gambar terlalu tinggi untuk diproses server. Turunkan ukuran gambar, misalnya menjadi 1920×1080, lalu coba lagi. Ukuran file kecil belum tentu membutuhkan memori kecil.');
         }
 
         $source = $this->createSource($file->getRealPath());
@@ -40,7 +49,7 @@ final class ImageOptimizationService
         imagesavealpha($canvas, true);
         imagecopyresampled($canvas, $source, 0, 0, 0, 0, $width, $height, $sourceWidth, $sourceHeight);
 
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('local');
         $disk->makeDirectory($directory);
         $relativePath = trim($directory, '/').'/'.Str::uuid()->toString().'.webp';
         $absolutePath = $disk->path($relativePath);
@@ -54,6 +63,25 @@ final class ImageOptimizationService
         imagedestroy($canvas);
 
         return $relativePath;
+    }
+
+    private function memoryLimitBytes(): int
+    {
+        $value = trim((string) ini_get('memory_limit'));
+        if ($value === '' || $value === '-1') {
+            return PHP_INT_MAX;
+        }
+
+        $unit = strtolower(substr($value, -1));
+        $number = (float) $value;
+        $multiplier = match ($unit) {
+            'g' => 1024 ** 3,
+            'm' => 1024 ** 2,
+            'k' => 1024,
+            default => 1,
+        };
+
+        return (int) ($number * $multiplier);
     }
 
     private function createSource(?string $path): mixed

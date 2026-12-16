@@ -25,6 +25,11 @@ final class SecurityHeaders
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
         $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
 
+        if ($request->user()) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+            $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+        }
+
         if (! config('app.debug')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
