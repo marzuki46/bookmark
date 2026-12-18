@@ -18,6 +18,8 @@ final class WebsiteTrackerManager extends Component
 
     public ?int $selectedTrackerId = null;
     public ?int $expandedEntryId = null;
+    public string $activeTab = 'timeline';
+    public int $imageDisplayScale = 60;
     public bool $showWebsiteForm = false;
     public bool $showEntryForm = false;
     public ?int $editingEntryId = null;
@@ -43,7 +45,25 @@ final class WebsiteTrackerManager extends Component
         $this->ownedTracker($id);
         $this->selectedTrackerId = $id;
         $this->expandedEntryId = null;
+        $this->activeTab = 'timeline';
+        $this->imageDisplayScale = (int) ($this->ownedTracker($id)->image_display_scale ?? 60);
         $this->showEntryForm = false;
+    }
+
+    public function selectTab(string $tab): void
+    {
+        if (in_array($tab, ['timeline', 'settings'], true)) {
+            $this->activeTab = $tab;
+        }
+    }
+
+    public function saveDisplaySettings(): void
+    {
+        $this->validate(['imageDisplayScale' => ['required', 'integer', 'in:25,40,60,80,100']]);
+        $this->ownedTracker($this->selectedTrackerId ?? 0)->update([
+            'image_display_scale' => $this->imageDisplayScale,
+        ]);
+        $this->activeTab = 'timeline';
     }
 
     public function toggleEntry(int $id): void
@@ -65,6 +85,7 @@ final class WebsiteTrackerManager extends Component
         $this->websiteName = $website->name;
         $this->websiteUrl = $website->url;
         $this->websiteDescription = $website->description ?? '';
+        $this->imageDisplayScale = (int) ($website->image_display_scale ?? 60);
         $this->showWebsiteForm = true;
     }
 

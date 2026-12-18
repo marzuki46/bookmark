@@ -56,6 +56,26 @@
             </div>
         </section>
 
+        <nav class="flex items-center gap-1 border-b border-[var(--color-border)]" aria-label="Menu website tracking">
+            <button wire:click="selectTab('timeline')" class="px-4 py-3 text-sm font-semibold border-b-2 {{ $activeTab === 'timeline' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-[var(--text-tertiary)] hover:text-indigo-600' }}">Timeline progress</button>
+            <button wire:click="selectTab('settings')" class="px-4 py-3 text-sm font-semibold border-b-2 {{ $activeTab === 'settings' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-[var(--text-tertiary)] hover:text-indigo-600' }}">Pengaturan tampilan</button>
+        </nav>
+
+        @if($activeTab === 'settings')
+            <section class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 sm:p-7 max-w-3xl">
+                <p class="text-xs font-semibold uppercase tracking-[.18em] text-indigo-600">Pengaturan galeri</p>
+                <h2 class="text-2xl font-bold mt-2">Ukuran foto di timeline</h2>
+                <p class="text-sm text-[var(--text-tertiary)] mt-2">Ini hanya mengatur ukuran tampilan thumbnail. File asli, resolusi, dan proses background tidak berubah.</p>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6">
+                    @foreach([25 => 'Kecil', 40 => 'Ringkas', 60 => 'Standar', 80 => 'Besar', 100 => 'Penuh'] as $scale => $label)
+                        <button wire:click="$set('imageDisplayScale', {{ $scale }})" class="rounded-xl border p-3 text-center {{ $imageDisplayScale === $scale ? 'border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-100' : 'border-[var(--color-border)] hover:border-indigo-300' }}"><span class="block text-lg font-bold">{{ $scale }}%</span><span class="text-xs">{{ $label }}</span></button>
+                    @endforeach
+                </div>
+                <div class="mt-6 flex items-center gap-3"><div class="h-2 flex-1 rounded-full bg-indigo-100"><div class="h-2 rounded-full bg-indigo-600 transition-all" style="width: {{ $imageDisplayScale }}%"></div></div><span class="text-sm font-semibold text-indigo-700">{{ $imageDisplayScale }}%</span></div>
+                @error('imageDisplayScale')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+                <div class="flex justify-end mt-6"><button wire:click="saveDisplaySettings" class="btn-primary">Simpan ukuran</button></div>
+            </section>
+        @else
         <section class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-semibold uppercase tracking-[.18em] text-indigo-600">Progress log</p><h2 class="text-2xl font-bold mt-1">Riwayat optimasi</h2><p class="text-sm text-[var(--text-tertiary)] mt-1">Klik satu titik untuk membaca detail update.</p></div><button wire:click="openEntryCreate" class="btn-primary">+ Tambah Update</button></section>
 
         @if($showEntryForm)
@@ -80,7 +100,7 @@
                             <h3 class="text-base sm:text-lg font-semibold mt-2">{{ $entry->title }}</h3>@if($entry->effect_summary)<p class="text-sm text-[var(--text-secondary)] mt-1 line-clamp-1">{{ $entry->effect_summary }}</p>@endif
                         </button>
                         @if($expandedEntryId === $entry->id)
-                            <article class="mt-2 bg-[var(--color-surface)] border border-indigo-100 rounded-xl p-5 shadow-sm"><div class="flex justify-end gap-3 mb-3"><button wire:click="openEntryEdit({{ $entry->id }})" class="text-sm text-indigo-600 hover:underline">Edit progress</button><button wire:click="deleteEntry({{ $entry->id }})" wire:confirm="Hapus update tracking ini?" class="text-sm text-red-600 hover:underline">Hapus</button></div>@if($entry->effect_summary)<p class="font-medium text-[var(--text-primary)] mb-3">{{ $entry->effect_summary }}</p>@endif<p class="text-sm text-[var(--text-secondary)] whitespace-pre-line leading-relaxed">{{ $entry->description ?: 'Tidak ada keterangan.' }}</p>@if($entry->images->isNotEmpty())<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">@foreach($entry->images as $image)<div class="min-w-0"><a href="{{ route('website-tracking.image', $image->id) }}" target="_blank" rel="noopener noreferrer" class="group block rounded-lg overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><img src="{{ route('website-tracking.image', $image->id) }}" alt="{{ $image->original_name ?: 'Screenshot '.$entry->title }}" class="w-full max-h-[420px] object-contain transition group-hover:scale-[1.02]"><span class="block text-center text-xs text-[var(--text-tertiary)] py-2 group-hover:text-indigo-600">Klik untuk memperbesar</span></a><p class="text-xs text-[var(--text-tertiary)] mt-1">{{ $image->width && $image->height ? $image->width.' × '.$image->height.' px' : 'Dimensi belum tercatat' }} @if($image->file_size) · {{ number_format($image->file_size / 1024, 0, ',', '.') }} KB @endif @if($image->processing_status === 'processing') · sedang diproses @elseif($image->processing_status === 'failed') · file asli @endif</p></div>@endforeach</div>@elseif($entry->image_path)<a href="{{ route('website-tracking.image', $entry->id) }}" target="_blank" rel="noopener noreferrer" class="block mt-5"><img src="{{ route('website-tracking.image', $entry->id) }}" alt="Screenshot {{ $entry->title }}" class="w-full max-h-[520px] object-contain rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]"></a>@endif</article>
+                            <article class="mt-2 bg-[var(--color-surface)] border border-indigo-100 rounded-xl p-5 shadow-sm"><div class="flex justify-end gap-3 mb-3"><button wire:click="openEntryEdit({{ $entry->id }})" class="text-sm text-indigo-600 hover:underline">Edit progress</button><button wire:click="deleteEntry({{ $entry->id }})" wire:confirm="Hapus update tracking ini?" class="text-sm text-red-600 hover:underline">Hapus</button></div>@if($entry->effect_summary)<p class="font-medium text-[var(--text-primary)] mb-3">{{ $entry->effect_summary }}</p>@endif<p class="text-sm text-[var(--text-secondary)] whitespace-pre-line leading-relaxed">{{ $entry->description ?: 'Tidak ada keterangan.' }}</p>@if($entry->images->isNotEmpty())<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">@foreach($entry->images as $image)<div class="min-w-0"><a href="{{ route('website-tracking.image', $image->id) }}" target="_blank" rel="noopener noreferrer" class="group block rounded-lg overflow-hidden border border-[var(--color-border)] bg-[var(--color-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><img src="{{ route('website-tracking.image', $image->id) }}" alt="{{ $image->original_name ?: 'Screenshot '.$entry->title }}" style="width: {{ $imageDisplayScale }}%" class="max-w-full max-h-[420px] object-contain transition group-hover:scale-[1.02]"><span class="block text-center text-xs text-[var(--text-tertiary)] py-2 group-hover:text-indigo-600">Klik untuk memperbesar</span></a><p class="text-xs text-[var(--text-tertiary)] mt-1">{{ $image->width && $image->height ? $image->width.' × '.$image->height.' px' : 'Dimensi belum tercatat' }} @if($image->file_size) · {{ number_format($image->file_size / 1024, 0, ',', '.') }} KB @endif @if($image->processing_status === 'processing') · sedang diproses @elseif($image->processing_status === 'failed') · file asli @endif</p></div>@endforeach</div>@elseif($entry->image_path)<a href="{{ route('website-tracking.image', $entry->id) }}" target="_blank" rel="noopener noreferrer" class="block mt-5"><img src="{{ route('website-tracking.image', $entry->id) }}" alt="Screenshot {{ $entry->title }}" class="w-full max-h-[520px] object-contain rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]"></a>@endif</article>
                         @endif
                     </div>
                 @empty
@@ -88,5 +108,6 @@
                 @endforelse
             </div>
         </section>
+        @endif
     @endif
 </div>

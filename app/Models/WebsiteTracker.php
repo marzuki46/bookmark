@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 final class WebsiteTracker extends Model
 {
-    protected $fillable = ['user_id', 'name', 'url', 'description'];
+    protected $fillable = ['user_id', 'name', 'url', 'description', 'image_display_scale'];
 
     public function user(): BelongsTo
     {
