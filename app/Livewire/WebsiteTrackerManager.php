@@ -173,15 +173,18 @@ final class WebsiteTrackerManager extends Component
                 $entry = WebsiteTrackingEntry::query()->create($values);
             }
             foreach ($this->entryImages as $index => $uploadedImage) {
+                $temporaryPath = $uploadedImage->getRealPath();
+                $dimensions = $temporaryPath && is_file($temporaryPath) ? @getimagesize($temporaryPath) : false;
+                $fileSize = $temporaryPath && is_file($temporaryPath) ? @filesize($temporaryPath) : null;
+                $mimeType = $temporaryPath && is_file($temporaryPath) ? @mime_content_type($temporaryPath) : null;
                 $path = $uploadedImage->store('website-tracking/'.auth()->id(), 'local');
-                $dimensions = @getimagesize($uploadedImage->getRealPath());
                 $image = $entry->images()->create([
                     'path' => $path,
                     'original_name' => $uploadedImage->getClientOriginalName(),
-                    'mime_type' => $uploadedImage->getMimeType(),
+                    'mime_type' => $mimeType ?: 'application/octet-stream',
                     'width' => $dimensions[0] ?? null,
                     'height' => $dimensions[1] ?? null,
-                    'file_size' => $uploadedImage->getSize(),
+                    'file_size' => $fileSize,
                     'processing_status' => 'processing',
                     'sort_order' => $index,
                 ]);
