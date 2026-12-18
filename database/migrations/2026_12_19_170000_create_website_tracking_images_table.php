@@ -9,18 +9,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('website_tracking_images', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('website_tracking_entry_id')->constrained('website_tracking_entries')->cascadeOnDelete();
-            $table->string('path', 500);
-            $table->string('original_name', 255)->nullable();
-            $table->string('mime_type', 100)->nullable();
-            $table->unsignedInteger('width')->nullable();
-            $table->unsignedInteger('height')->nullable();
-            $table->string('processing_status', 20)->default('ready');
-            $table->unsignedInteger('sort_order')->default(0);
-            $table->timestamps();
-            $table->index(['website_tracking_entry_id', 'sort_order']);
+        if (! Schema::hasTable('website_tracking_images')) {
+            Schema::create('website_tracking_images', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('website_tracking_entry_id')->constrained('website_tracking_entries')->cascadeOnDelete();
+                $table->string('path', 500);
+                $table->string('original_name', 255)->nullable();
+                $table->string('mime_type', 100)->nullable();
+                $table->unsignedInteger('width')->nullable();
+                $table->unsignedInteger('height')->nullable();
+                $table->string('processing_status', 20)->default('ready');
+                $table->unsignedInteger('sort_order')->default(0);
+                $table->timestamps();
+            });
+        }
+
+        Schema::table('website_tracking_images', function (Blueprint $table): void {
+            $table->index(['website_tracking_entry_id', 'sort_order'], 'wti_entry_sort_idx');
         });
 
         WebsiteTrackingEntry::query()->whereNotNull('image_path')->each(function (WebsiteTrackingEntry $entry): void {
