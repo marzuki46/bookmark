@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Models\WebsiteTrackingEntry;
+use App\Models\WebsiteTrackingImage;
 use App\Services\ImageOptimizationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,34 +22,34 @@ final class OptimizeWebsiteTrackingImage implements ShouldQueue
 
     public int $timeout = 120;
 
-    public function __construct(
-        private readonly int $entryId,
-        private readonly string $sourcePath,
-        private readonly ?string $oldPath = null,
-    ) {}
+    public function __construct(private readonly int $imageId) {}
 
     public function handle(ImageOptimizationService $images): void
     {
-        $entry = WebsiteTrackingEntry::query()->find($this->entryId);
+        $image = WebsiteTrackingImage::query()->with('entry.tracker')->find($this->imageId);
         $disk = Storage::disk('local');
 
-        if (! $entry || $entry->image_path !== $this->sourcePath || ! $disk->exists($this->sourcePath)) {
+        if (! $image || ! $disk->exists($image->path)) {
             return;
         }
 
         try {
-            $webpPath = $images->storePathAsWebp($this->sourcePath, 'website-tracking/'.$entry->tracker()->value('user_id'));
-            $entry->update([
-                'image_path' => $webpPath,
-                'image_processing_status' => 'ready',
+            $sourcePath = $image->path;
+            $webpPath = $images->storePathAsWebp($sourcePath, 'website-tracking/'.$image->entry->tracker->user_id);
+            $dimensions = @getimagesize($disk->path($webpPath));
+
+            $image->update([
+                'path' => $webpPath,
+                'mime_type' => 'image/webp',
+                'width' => $dimensions[0] ?? $image->width,
+                'height' => $dimensions[1] ?? $image->height,
+                'file_size' => $disk->size($webpPath),
+                'processing_status' => 'ready',
             ]);
-            $disk->delete($this->sourcePath);
-            if ($this->oldPath && $this->oldPath !== $this->sourcePath) {
-                $disk->delete($this->oldPath);
-            }
+            $disk->delete($sourcePath);
         } catch (Throwable $exception) {
             report($exception);
-            $entry->update(['image_processing_status' => 'failed']);
+            $image->update(['processing_status' => 'failed']);
         }
     }
 }

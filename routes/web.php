@@ -32,16 +32,16 @@ Route::get('/payments/duitku/return', fn () => redirect('/keuangan/langganan'))
     ->name('payments.duitku.return');
 
 Route::middleware(['auth', 'family.scope'])->group(function (): void {
-    Route::get('/private/website-tracking/{entry}', function (int $entry) {
-        $record = \App\Models\WebsiteTrackingEntry::query()
-            ->whereHas('tracker', fn ($query) => $query->where('user_id', auth()->id()))
-            ->findOrFail($entry);
+    Route::get('/private/website-tracking/{image}', function (int $image) {
+        $record = \App\Models\WebsiteTrackingImage::query()
+            ->whereHas('entry.tracker', fn ($query) => $query->where('user_id', auth()->id()))
+            ->findOrFail($image);
 
-        abort_unless($record->image_path, 404);
+        abort_unless($record->path, 404);
         $disk = Storage::disk('local');
-        abort_unless($disk->exists($record->image_path), 404);
+        abort_unless($disk->exists($record->path), 404);
 
-        return response()->file($disk->path($record->image_path), [
+        return response()->file($disk->path($record->path), [
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Robots-Tag' => 'noindex, nofollow, noarchive, nosnippet',
         ]);
